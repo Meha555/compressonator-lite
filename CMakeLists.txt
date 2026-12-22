@@ -14,9 +14,13 @@ endif()
 
 project(Compressonator VERSION ${CMP_VERSION_MAJOR}.${CMP_VERSION_MINOR})
 
-option(CMP_BUILD_CORE "" ON)
-option(CMP_BUILD_FRAMEWORK "" ON)
-option(CMP_BUILD_SDK "" ON)
+option(CMP_BUILD_CORE "Build the standalone BCn block codec core" ON)
+option(CMP_BUILD_FRAMEWORK "Build the Compressonator framework layer" ON)
+option(CMP_BUILD_SDK "Build the Compressonator SDK library" ON)
+
+if(WIN32)
+    set(CMP_HOST_WINDOWS TRUE)
+endif()
 
 if (CMP_BUILD_CORE)
     add_subdirectory(cmp_core)

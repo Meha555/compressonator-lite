@@ -539,19 +539,17 @@ static CGU_Vec2ui cmp_compressExplicitAlphaBlock(const CGU_FLOAT AlphaBlockUV[16
     CGU_UINT8  i;
     for (i = 0; i < 16; i++)
     {
-        CGU_UINT8 v = (CGU_UINT8)(AlphaBlockUV[i] * 255.0F);
-        v           = (v + 7 - (v >> 4));
-        v >>= 4;
-
+        CGU_INT v = (CGU_INT)(AlphaBlockUV[i] * 15.0F + 0.5F);
         if (v < 0)
             v = 0;
         else if (v > 0xf)
             v = 0xf;
+        CGU_UINT8 nibble = (CGU_UINT8)(v);
 
         if (i < 8)
-            compBlock.x |= v << (4 * i);
+            compBlock.x |= nibble << (4 * i);
         else
-            compBlock.y |= v << (4 * (i - 8));
+            compBlock.y |= nibble << (4 * (i - 8));
     }
     return compBlock;
 }

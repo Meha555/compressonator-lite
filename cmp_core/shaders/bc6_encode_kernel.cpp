@@ -4250,14 +4250,22 @@ static void extract_compressed_endpoints2(AMD_BC6H_Format& bc6h_format)
     }
 }
 
+static CGU_UINT16 bc6h_palette_value_to_half_bits(int value, int format)
+{
+    if (format == SIGNED_F16)
+    {
+        const unsigned int magnitude = (unsigned int)(value < 0 ? -value : value) & 0x7FFFu;
+        return (CGU_UINT16)((value < 0 ? 0x8000u : 0u) | magnitude);
+    }
+    return (CGU_UINT16)(value & 0xFFFF);
+}
+
 void DecompressBC6_Internal(CGU_UINT16 rgbBlock[48], const CGU_UINT8 compressedBlock[16], const BC6H_Encode* BC6HEncode)
 {
-    if (BC6HEncode)
-    {
-    }
-    CGU_BOOL m_bc6signed = false;
+    CGU_BOOL m_bc6signed = (BC6HEncode != nullptr) && (BC6HEncode->m_isSigned != 0);
     // now determine the mode type and extract the coded endpoints data
     AMD_BC6H_Format bc6h_format = extract_format(compressedBlock);
+    bc6h_format.issigned = m_bc6signed;
     if (!m_bc6signed)
         bc6h_format.format = UNSIGNED_F16;
     else
@@ -4301,9 +4309,9 @@ void DecompressBC6_Internal(CGU_UINT16 rgbBlock[48], const CGU_UINT8 compressedB
             // this result is validated ok for region = BC6_ONE , BC6_TWO To be determined
             data = bc6h_format.Palete[region][paleteIndex];
 
-            rgbBlock[rgbPos++] = data.x;
-            rgbBlock[rgbPos++] = data.y;
-            rgbBlock[rgbPos++] = data.z;
+            rgbBlock[rgbPos++] = bc6h_palette_value_to_half_bits(data.x, bc6h_format.format);
+            rgbBlock[rgbPos++] = bc6h_palette_value_to_half_bits(data.y, bc6h_format.format);
+            rgbBlock[rgbPos++] = bc6h_palette_value_to_half_bits(data.z, bc6h_format.format);
             indexPos++;
         }
 }
@@ -4399,9 +4407,17 @@ int CMP_CDECL CompressBlockBC6(const CGU_UINT16*      srcBlock,
     CGU_UINT8 blkindex = 0;
     for (CGU_INT32 j = 0; j < 16; j++)
     {
-        BC6HEncode_local.din[j][0] = inBlock[blkindex++];  // R
-        BC6HEncode_local.din[j][1] = inBlock[blkindex++];  // G
-        BC6HEncode_local.din[j][2] = inBlock[blkindex++];  // B
+        for (CGU_INT32 channel = 0; channel < 3; ++channel)
+        {
+            const CGU_UINT16 bits = inBlock[blkindex++];
+            float value = (float)(bits);
+            // 旧 BC6H 核内部以正 half 位模式数值表示幅值、负号独立取负，API 层需转换。
+            if (BC6HEncode->m_isSigned && (bits & 0x8000u) != 0u)
+            {
+                value = -(float)(bits & 0x7FFFu);
+            }
+            BC6HEncode_local.din[j][channel] = value;
+        }
         BC6HEncode_local.din[j][3] = 0;                    // A
     }
 

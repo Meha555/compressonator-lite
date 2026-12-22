@@ -1,6 +1,29 @@
 cmake_minimum_required(VERSION 3.10)
 
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _cmp_system_processor)
+if(NOT _cmp_system_processor MATCHES "^(amd64|x86_64|i[3-6]86|x86)$")
+    message(FATAL_ERROR "CMP_Core SIMD kernels currently require x86/x86_64, got '${CMAKE_SYSTEM_PROCESSOR}'")
+endif()
+
+# 按编译器前端选择 SIMD 参数：MSVC 使用 /arch，Clang/GCC 使用 GNU 参数。
+function(cmp_core_set_simd_options target _msvc_option _gnu_option)
+    set(_cmp_option "")
+    if(MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        set(_cmp_option "${_msvc_option}")
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU|IntelLLVM")
+        set(_cmp_option "${_gnu_option}")
+    else()
+        message(FATAL_ERROR "Unsupported CMP_Core compiler '${CMAKE_CXX_COMPILER_ID}'")
+    endif()
+    if(NOT _cmp_option STREQUAL "")
+        target_compile_options(${target} PRIVATE "${_cmp_option}")
+    endif()
+endfunction()
+
 add_library(CMP_Core STATIC)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU|IntelLLVM")
+    target_compile_options(CMP_Core PRIVATE -msse4.1)
+endif()
 
 target_sources(CMP_Core
     PRIVATE
@@ -51,31 +74,21 @@ add_library(CMP_Core_SSE STATIC)
 target_sources(CMP_Core_SSE PRIVATE source/core_simd_sse.cpp)
 target_include_directories(CMP_Core_SSE PRIVATE source shaders)
 
-if (UNIX)
-    target_compile_options(CMP_Core_SSE PRIVATE -msse4.2)
-endif()
+cmp_core_set_simd_options(CMP_Core_SSE "" -msse4.2)
 
 # AVX
 add_library(CMP_Core_AVX STATIC)
 target_sources(CMP_Core_AVX PRIVATE source/core_simd_avx.cpp)
 target_include_directories(CMP_Core_AVX PRIVATE source shaders)
 
-if (WIN32)
-    target_compile_options(CMP_Core_AVX PRIVATE /arch:AVX2)
-else()
-    target_compile_options(CMP_Core_AVX PRIVATE -mavx2)
-endif()
+cmp_core_set_simd_options(CMP_Core_AVX /arch:AVX2 -mavx2)
 
 # AVX-512
 add_library(CMP_Core_AVX512 STATIC)
 target_sources(CMP_Core_AVX512 PRIVATE source/core_simd_avx512.cpp)
 target_include_directories(CMP_Core_AVX512 PRIVATE source shaders)
 
-if (WIN32)
-    target_compile_options(CMP_Core_AVX512 PRIVATE /arch:AVX-512)
-else()
-    target_compile_options(CMP_Core_AVX512 PRIVATE -mavx512f)
-endif()
+cmp_core_set_simd_options(CMP_Core_AVX512 /arch:AVX-512 -mavx512f)
 
 # Link SIMD libraries to CMP_Core
 target_link_libraries(CMP_Core PRIVATE CMP_Core_SSE CMP_Core_AVX CMP_Core_AVX512)

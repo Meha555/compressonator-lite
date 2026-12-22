@@ -1294,9 +1294,6 @@ CMP_STATIC CGU_INT cmp_QuantizeToBitSize(CMP_IN CGU_INT value, CMP_IN CGU_INT pr
         return 0;
     CGU_BOOL negvalue = false;
 
-    // move data to use extra bits for processing
-    CGU_INT ivalue = value;
-
     if (signedfloat16)
     {
         if (value < 0)
@@ -1317,7 +1314,7 @@ CMP_STATIC CGU_INT cmp_QuantizeToBitSize(CMP_IN CGU_INT value, CMP_IN CGU_INT pr
     CGU_INT bias = (prec > 10 && prec != 16) ? ((1 << (prec - 11)) - 1) : 0;
     bias         = (prec == 16) ? 15 : bias;
 
-    iQuantized = ((ivalue << prec) + bias) / (0x7bff + 1);  // 16 bit Float Max 0x7bff
+    iQuantized = ((value << prec) + bias) / (0x7bff + 1);  // 16 bit Float Max 0x7bff
 
     return (negvalue ? -iQuantized : iQuantized);
 }
